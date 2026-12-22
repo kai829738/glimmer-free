@@ -7,7 +7,9 @@ export OPENAI_API_KEY="${OPENAI_API_KEY:-sk-local}"
 export HF_TOKEN=""
 export PUBLIC_VERSION="$(node -p "require('./package.json').version")"
 
-if [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
+if [ -n "${PUBLIC_ORIGIN:-}" ]; then
+  export ORIGIN="${PUBLIC_ORIGIN%/}"
+elif [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
   export ORIGIN="${RENDER_EXTERNAL_URL%/}"
 elif [ -n "${SPACE_HOST:-}" ]; then
   export ORIGIN="https://${SPACE_HOST}"
@@ -25,6 +27,14 @@ if [ -z "${MONGODB_URL:-}" ] || echo "$MONGODB_URL" | grep -qE '127\.0\.0\.1|loc
     --wiredTigerCacheSizeGB 0.25 \
     --logpath /tmp/mongod.log \
     --fork --quiet
+
+  # Wait briefly until MongoDB accepts connections
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if node -e "require('net').connect(27017,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+  done
 else
   export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=384}"
 fi
